@@ -63,3 +63,21 @@ I then asked why a host could only create one question. The agent explained it w
 ### Checks and what is still open
 
 `pnpm check` passes 75 tests, including new tests for the queue, draft privacy and untimed reveal. The interaction check passes 25 of 25. Each change was also checked with scripted Chrome flows at 390×844 and desktop sizes. The agent's test scripts were wrong several times, for example by using inputs over the length limits, and that was caught by reading the failures rather than loosening the checks. This week's first commit is large because earlier work was never committed separately; later changes are split by purpose. I still need classmates to try the app without help, and the twenty-person load target is still unmeasured.
+
+## Crit 10: more than one
+
+Crit 10, 19 October 2026.
+
+### Logs first
+
+I worked from a checklist of six moments the server must log and eight scenarios to test. Two of the logs were missing: when the server broadcasts an update, and when it sends one person a snapshot. I added both, and put the machine ID on every log line so I could tell machines apart on Fly. Then I wrote down the expected result for each scenario before running it.
+
+### Two browsers, then two machines
+
+The agent wrote [a driver](scripts/testing/multi-user-drive.mjs) that runs two separate Chrome identities through joining, live updates, same-second votes, a late joiner, closing and reopening a tab, and room isolation. Its first run marked every result as a failure because one argument was missing. I caught this because the printed expected and observed columns didn't line up. After the fix, all six scenarios passed on one machine.
+
+On Fly, scaling to two machines broke the app. The new machine got its own empty volume, so the same browser got a 404 on some requests, and the logs showed that machine reporting `participantId: null`. Behind that is a second limit: live updates only reach browsers connected to the same process. Restarting a single machine went well. Both open pages showed they were reconnecting and recovered without a refresh in about 15 seconds. I scaled back to one machine and removed the extra volume. The [test report](docs/testing/multi-user-test-report.md) has the expected and observed results and the log lines for each scenario. The README now says the app must run on one machine.
+
+### Checks
+
+`pnpm check` passes 75 tests and the type check is clean. The two-browser driver passes 6 of 6 locally, the restart driver recovered on Fly, and I watched a rejected join appear in the Fly logs. Twenty people at once is still untested.
