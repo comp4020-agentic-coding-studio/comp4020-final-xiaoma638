@@ -3,6 +3,8 @@
 // snapshot that is filtered for whoever is asking. Rebuildable by design,
 // since the database is the source of truth.
 
+import { log } from "./log.ts";
+
 type Listener = (version: number) => void;
 
 const channels = new Map<string, Set<Listener>>();
@@ -18,7 +20,9 @@ export function subscribe(orgId: string, listener: Listener): () => void {
 }
 
 export function publish(orgId: string, version: number): void {
-  for (const listener of channels.get(orgId) ?? []) listener(version);
+  const subscribers = channels.get(orgId) ?? [];
+  log("broadcast", { orgId, version, subscribers: [...subscribers].length });
+  for (const listener of subscribers) listener(version);
 }
 
 export function subscriberCount(orgId: string): number {

@@ -390,6 +390,7 @@ export function snapshot(orgId: string, participantId: string | null): Snapshot 
       .orderBy(desc(questions.createdAt))
       .all();
     const history: HistoryItem[] = closed.map((q) => ({ ...q, submittedCount: submittedCount(tx, q.id) }));
+    log("snapshot_sent", { orgId, participantId: m.participantId, version: org.version, outcome: "ok" });
     return {
       version: org.version,
       now: ctx.now,

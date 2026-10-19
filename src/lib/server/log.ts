@@ -4,6 +4,9 @@
 
 type Field = string | number | boolean | null | undefined;
 
+// Fly sets this per machine; undefined off-platform (local dev, CI containers).
+const machineId = process.env.FLY_MACHINE_ID;
+
 export function log(event: string, fields: Record<string, Field> = {}): void {
-  console.log(JSON.stringify({ ts: new Date().toISOString(), event, ...fields }));
+  console.log(JSON.stringify({ ts: new Date().toISOString(), event, machineId, ...fields }));
 }
