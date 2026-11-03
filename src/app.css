@@ -187,12 +187,12 @@ button:hover:not(:disabled) { background: var(--accent-hover); border-color: var
 .button:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-text); }
 button:active:not(:disabled) { transform: translateY(1px); }
 .button:active { transform: translateY(1px); }
-button.secondary {
+button.secondary, .button.secondary {
   background: var(--surface);
   color: var(--accent);
   border-color: var(--line-strong);
 }
-button.secondary:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+button.secondary:hover:not(:disabled), .button.secondary:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 button.ghost { background: transparent; border-color: transparent; color: var(--accent); box-shadow: none; }
 button.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 button.big { padding: 0.75rem 1.5rem; font-size: 1.05rem; }

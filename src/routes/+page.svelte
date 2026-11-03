@@ -6,7 +6,8 @@
 
   let { data } = $props();
   const RECENT = 3;
-  let mode = $state<"join" | "host">("join");
+  // svelte-ignore state_referenced_locally
+  let mode = $state<"join" | "host">(data.startMode);
   let createName = $state("");
   let createNick = $state("");
   // The form starts with the invitation code, then keeps the user's local edits.
