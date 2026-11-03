@@ -30,18 +30,18 @@ describe("text summary", () => {
     expect(resultsText("Ready?", choice)).toBe("Ready?\n3 votes\n- Yes, ship it: 2 (67%)\n- Not yet: 1 (33%)");
   });
 
-  it("ranks open answers by likes, then first submission, on one line each", () => {
+  it("ranks open answers by discussion picks, then first submission, on one line each", () => {
     const lines = resultsText("Ideas", open).split("\n");
     expect(lines.slice(2, 5)).toEqual([
-      '1. Say "why", then what (2 likes)',
-      "2. Clearer brief (1 like) #brief",
-      "3. =HYPERLINK(1) (1 like) #brief #ux",
+      '1. Say "why", then what (2 picks)',
+      "2. Clearer brief (1 pick) #brief",
+      "3. =HYPERLINK(1) (1 pick) #brief #ux",
     ]);
     expect(lines[5]).toBe("Keywords: brief ×2, ux ×1");
   });
 
   it("says when nobody answered", () => {
-    expect(resultsText("Q", { kind: "open", total: 0, responses: [], keywords: [] })).toBe("Q\n0 answers, most liked first");
+    expect(resultsText("Q", { kind: "open", total: 0, responses: [], keywords: [] })).toBe("Q\n0 answers, most picked for discussion first");
   });
 });
 

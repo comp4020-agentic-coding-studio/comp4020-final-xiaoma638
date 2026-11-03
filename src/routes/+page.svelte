@@ -130,8 +130,8 @@
         <div class="help-content">
           <ol>
             <li>Join with your host's code, or create a space.</li>
-            <li>Answer privately. Everyone sees the results when time is up.</li>
-            <li>Compare votes or like written answers to discuss.</li>
+            <li>Answer privately. Everyone sees the results together, when time is up or when the host reveals them.</li>
+            <li>Compare the votes, or pick the written answers worth discussing.</li>
           </ol>
           <p>Answers appear without names. This browser remembers you; switching browsers or clearing its data creates a new identity.</p>
         </div>

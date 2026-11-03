@@ -4,17 +4,17 @@ import { compareByLikes } from "./rules.ts";
 // Revealed results as plain text for notes and as CSV for spreadsheets.
 // Built only from what the viewer already sees: no nicknames, no author ids.
 
-/** A summary to paste into meeting notes or a chat. Open answers rank by likes. */
+/** A summary to paste into meeting notes or a chat. Open answers rank by discussion picks. */
 export function resultsText(prompt: string, results: Results): string {
   const lines = [prompt];
   if (results.kind === "choice") {
     lines.push(`${results.total} ${results.total === 1 ? "vote" : "votes"}`);
     for (const c of results.counts) lines.push(`- ${c.label}: ${c.count} (${c.percent}%)`);
   } else {
-    lines.push(`${results.total} ${results.total === 1 ? "answer" : "answers"}, most liked first`);
+    lines.push(`${results.total} ${results.total === 1 ? "answer" : "answers"}, most picked for discussion first`);
     [...results.responses].sort(compareByLikes).forEach((r, i) => {
       const tags = r.tags.length ? ` ${r.tags.map((t) => `#${t}`).join(" ")}` : "";
-      lines.push(`${i + 1}. ${oneLine(r.text)} (${r.likeCount} ${r.likeCount === 1 ? "like" : "likes"})${tags}`);
+      lines.push(`${i + 1}. ${oneLine(r.text)} (${r.likeCount} ${r.likeCount === 1 ? "pick" : "picks"})${tags}`);
     });
     if (results.keywords.length) {
       lines.push(`Keywords: ${results.keywords.map((k) => `${k.keyword} ×${k.count}`).join(", ")}`);
