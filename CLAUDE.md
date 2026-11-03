@@ -102,7 +102,7 @@ Use SvelteKit and TypeScript for the frontend and backend, with `adapter-node` p
 ## Logging and Observability
 
 - Write structured logs for joining, starting collection, submitting, editing, revealing, liking, and closing. Include the timestamp, event type, organization and question IDs, internal participant ID, request ID, outcome, and relevant timing information.
-- Do not log credentials, join codes, response bodies, selected options, or raw keywords. Developers use the deployment platform's live logs to explain activity. Do not expose logs as pages or APIs available to ordinary members.
+- Do not log credentials, join codes, response bodies, selected options, raw keywords, or nicknames; `spec/unit/logging.test.ts` drives every logged action and fails if one appears. Developers use the deployment platform's live logs to explain activity. Do not expose logs as pages or APIs available to ordinary members.
 - Record reveal events and their timestamps. State recovery and task retries must not create duplicate business changes. Use logs and database records to investigate user reports without presenting unverified assumptions as facts.
 
 ## Verification and Acceptance Checklist
