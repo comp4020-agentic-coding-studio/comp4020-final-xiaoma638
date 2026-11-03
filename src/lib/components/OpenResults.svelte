@@ -16,6 +16,8 @@
   let filter = $state<string | null>(null);
   let pending = $state<Record<string, boolean>>({});
   let error = $state("");
+  // the card whose pick was refused or failed: the message shows there, where the reader is looking
+  let errorFor = $state<string | null>(null);
   let wallElement = $state<HTMLOListElement | null>(null);
   // Cards flip in once, at the reveal; answers shown again by a filter just appear.
   let settled = $state(false);
@@ -60,15 +62,22 @@
   });
 
   async function toggle(r: OpenResult) {
-    if (pending[r.id] || !canLike || r.mine || (!r.likedByMe && likesLeft <= 0)) return;
+    if (pending[r.id] || !canLike || r.mine) return;
+    if (!r.likedByMe && likesLeft <= 0) {
+      error = `You've picked ${LIMITS.likesPerQuestion}. Remove one to pick another.`;
+      errorFor = r.id;
+      return;
+    }
     pending[r.id] = true;
     error = "";
+    errorFor = null;
     try {
       await api("PUT", `/api/responses/${r.id}/like`, { liked: !r.likedByMe });
       if (!r.likedByMe) navigator.vibrate?.(12);
       onchange();
     } catch (err) {
-      error = err instanceof ApiError ? err.message : "Couldn't save that like.";
+      error = err instanceof ApiError ? err.message : "Couldn't save that pick.";
+      errorFor = r.id;
     } finally {
       pending[r.id] = false;
     }
@@ -83,12 +92,12 @@
   <div class="toolbar">
     <p class="count">
       <span class="big num">{results.total}</span> {results.total === 1 ? "answer" : "answers"}
-      {#if canLike}<span class="budget" class:spent={likesLeft <= 0}>· {likesLeft} of {LIMITS.likesPerQuestion} likes left</span>{/if}
+      {#if canLike}<span class="budget" class:spent={likesLeft <= 0}>· {likesLeft > 0 ? `${likesLeft} of ${LIMITS.likesPerQuestion} discussion picks left` : `All ${LIMITS.likesPerQuestion} picks used`}</span>{/if}
     </p>
     {#if results.total > 1}
       <div class="segmented" role="group" aria-label="Order answers">
         <button class="ghost" aria-pressed={order === "original"} onclick={() => (order = "original")}>Original order</button>
-        <button class="ghost" aria-pressed={order === "likes"} onclick={() => (order = "likes")}>Most liked</button>
+        <button class="ghost" aria-pressed={order === "likes"} onclick={() => (order = "likes")}>Most picked</button>
       </div>
     {/if}
   </div>
@@ -99,8 +108,6 @@
     </p>
   {/if}
   <span class="visually-hidden" role="status">{filter ? `Showing ${visible.length} of ${results.total} answers tagged ${filter}.` : ""}</span>
-  {#if error}<p class="status bad" role="alert">{error}</p>{/if}
-
   <ol class="wall" class:settled bind:this={wallElement}>
     {#each visible as r, i (r.id)}
       <li class="note" animate:flip={{ duration: reorderMs }} style:--tint="var(--note-{tint.get(r.id)})" style:--delay="{Math.min(i, 12) * 90}ms">
@@ -124,14 +131,16 @@
               aria-busy={pending[r.id] ?? false}
               onclick={() => toggle(r)}
             >
-              {#key r.likedByMe}<span class="heart" class:pop={r.likedByMe} aria-hidden="true">{r.likedByMe ? "♥" : "♡"}</span>{/key}
+              {#key r.likedByMe}<span class="heart" class:pop={r.likedByMe} aria-hidden="true">{r.likedByMe ? "✓" : "+"}</span>{/key}
+              <span class="pick-label" aria-hidden="true">{r.likedByMe ? "Picked" : "Discuss"}</span>
               {#key r.likeCount}<span class="num tick">{r.likeCount}</span>{/key}
-              <span class="visually-hidden">{r.likedByMe ? "likes, liked by you. Unlike" : likesLeft > 0 ? "likes. Like" : "likes. No likes left to give"} this answer</span>
+              <span class="visually-hidden">{r.likedByMe ? "picks, including yours. Remove your pick from" : likesLeft > 0 ? "picks. Pick" : "picks. No picks left; remove one to pick"} this answer to discuss</span>
             </button>
           {:else}
-            <span class="likes num"><span aria-hidden="true">♥</span> {#key r.likeCount}<span class="tick">{r.likeCount}</span>{/key}<span class="visually-hidden"> likes</span></span>
+            <span class="likes num"><span aria-hidden="true">✓</span> {#key r.likeCount}<span class="tick">{r.likeCount}</span>{/key}<span class="visually-hidden"> {r.likeCount === 1 ? "pick" : "picks"} to discuss</span></span>
           {/if}
         </div>
+        {#if error && errorFor === r.id}<p class="pick-error" role="alert">{error}</p>{/if}
       </li>
     {/each}
   </ol>
@@ -217,9 +226,12 @@
     box-shadow: none;
     font-size: 0.95rem;
   }
-  .like:hover:not([aria-disabled="true"]) { background: var(--surface); border-color: var(--bad); color: var(--bad); }
-  .like[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--bad-contrast); }
-  .like[aria-pressed="true"]:hover:not([aria-disabled="true"]) { background: var(--bad); color: var(--bad-contrast); filter: brightness(1.08); }
+  .like { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .like:hover:not([aria-disabled="true"]) { background: var(--surface); border-color: var(--accent); color: var(--accent); }
+  .like[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .like[aria-pressed="true"]:hover:not([aria-disabled="true"]) { background: var(--accent); color: var(--accent-text); filter: brightness(1.08); }
+  .pick-label { font-weight: 650; }
+  .pick-error { margin: 0.5rem 0 0; padding: 0.4rem 0.6rem; border-radius: var(--radius-s); background: var(--surface); color: var(--ink); font-size: 0.88rem; font-weight: 600; border-left: 3px solid var(--bad); }
   .like[aria-disabled="true"] { cursor: progress; opacity: 0.65; }
   .heart, .tick { display: inline-block; }
   .heart.pop { animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5); }

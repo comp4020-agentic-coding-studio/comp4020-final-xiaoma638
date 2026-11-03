@@ -5,7 +5,7 @@
   const TEXT: Record<Phase, { name: string; what: string }> = {
     DRAFT: { name: "Draft", what: "Review hasn't started." },
     COLLECTING: { name: "Answering", what: "Answers stay hidden until time is up." },
-    REVEALED: { name: "Revealed", what: "Like answers you want to discuss." },
+    REVEALED: { name: "Revealed", what: "Pick up to three answers worth discussing." },
     CLOSED: { name: "Closed", what: "Results are read-only." },
   };
   const guidance = $derived(phase === "REVEALED" && kind === "choice"

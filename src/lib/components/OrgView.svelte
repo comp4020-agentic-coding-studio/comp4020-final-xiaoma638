@@ -324,7 +324,7 @@
 
 <details class="disclosure privacy-help">
   <summary>Privacy &amp; access</summary>
-  <p>Answers are hidden until reveal and shown without names. This browser identifies you, so you can edit your own answer and cannot like it. Switching browsers creates a new identity.</p>
+  <p>Answers are hidden until reveal and shown without names. This browser identifies you, so you can edit your own answer and cannot pick it for discussion. Switching browsers creates a new identity.</p>
 </details>
 </div>
 
