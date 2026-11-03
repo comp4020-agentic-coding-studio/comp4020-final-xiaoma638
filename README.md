@@ -5,7 +5,10 @@ join code. Everyone answers one question on their own, without seeing anyone
 else's answer. At the deadline the wall reveals every response at once, and the
 group decides together what is worth talking about.
 
-![The home page on desktop](docs/design/polished-home-desktop.jpg)
+![A revealed wall: six anonymous answers to "Which part of the prototype confused you, and why?", sorted by discussion picks](docs/design/revealed-wall-example.jpg)
+
+*After the reveal, with example content: answers appear without names, and
+each person picks up to three worth discussing.*
 
 ## Who it is for
 
@@ -39,24 +42,25 @@ their own view before they can see anyone else's. That means:
 
 Points 1, 2, 3 and 5 are enforced by tests in `spec/`: privacy before the
 reveal, the deadline boundary, one response per person, conflicting edits, vote
-and keyword counts, and likes. A test also checks that the server's logs never
+and keyword counts, and discussion picks. A test also checks that the server's logs never
 carry answers, chosen options, keywords, nicknames or join codes, so privacy
 holds for whoever reads the logs too. Point 6 is partly tested. The rule that an
 expired question recovers as revealed is tested. The rest was measured on Fly
-([multi-user test report](docs/testing/multi-user-test-report.md)): a restart
+([multi-user test report](https://github.com/comp4020-agentic-coding-studio/comp4020-final-xiaoma638/blob/main/docs/testing/multi-user-test-report.md)): a restart
 and a redeploy in the middle of a timed question kept every space, answer, like
 and role, the deadline did not move, and the reveal still came on time with
 nobody connected; open pages reconnected by themselves in about 15 seconds; and
-with twenty people answering in the same three seconds, every answer reached
-the other nineteen live connections within 40 ms. That last figure is for the
-notification, not the page redraw, and came from scripts rather than twenty
-real phones. The app must run on **one machine**: a second one gets its own
+with twenty people answering in the same three seconds, the change notification
+from every submission reached the other nineteen live connections within 40 ms.
+That notification carries only a version number, never an answer; each page
+then fetches what it is allowed to see. The figure is for the notification, not
+the page redraw, and came from scripts rather than twenty real phones. The app must run on **one machine**: a second one gets its own
 empty database, and live updates only reach browsers connected to the same
 process.
 
 Point 4, and whether the wall actually improves discussion, can only be judged.
 So far I have checked them myself at 1920×1080 and 390×844 with two identities.
-That is a developer check, not evidence. Next, classmates will run a review
+These are developer checks, not independent user testing. Next, classmates will run a review
 without my help while I note where they get stuck.
 
 ## What I chose not to build
@@ -76,10 +80,14 @@ without my help while I note where they get stuck.
   scaling for strangers. Hence join codes over accounts, and one room.
 - Robin Sloan, [*An app can be a home-cooked meal*](https://www.robinsloan.com/notes/home-cooked-app/)
   (2020): a small tool can be worth making for only a handful of people.
-- Solomon Asch's conformity experiments (1950s): people go along with a group
-  answer even when it is visibly wrong. Silent answering targets that pressure.
-- The nominal group technique (Delbecq & Van de Ven, 1971): write alone, then
-  share. This app automates that step.
+- Solomon E. Asch, [*Studies of independence and conformity: I. A minority of
+  one against a unanimous majority*](https://doi.org/10.1037/h0093718),
+  Psychological Monographs 70(9), 1956: people go along with a group answer
+  even when it is visibly wrong. Silent answering targets that pressure.
+- André L. Delbecq and Andrew H. Van de Ven, [*A group process model for problem
+  identification and program planning*](https://doi.org/10.1177/002188637100700404),
+  Journal of Applied Behavioral Science 7(4), 1971: the nominal group technique,
+  write alone, then share. This app automates that step.
 - The [final project brief](https://comp.anu.edu.au/courses/comp4020-agentic-coding-studio/assessments/final-project/),
   for the requirement to design for people using the app at the same time.
 
