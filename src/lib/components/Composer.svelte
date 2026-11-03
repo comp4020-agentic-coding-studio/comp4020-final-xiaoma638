@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { clearStash, guardUnload, readStash, writeStash } from "#lib/stash.ts";
+  import { clearStash, guardNavigation, guardUnload, readStash, writeStash } from "#lib/stash.ts";
   import { LIMITS, type QuestionKind } from "#lib/domain/rules.ts";
   import { api, ApiError } from "#lib/live.svelte.ts";
   import type { QuestionView } from "#lib/types.ts";
@@ -77,6 +77,7 @@
     settled = true;
     return guardUnload(() => changed && !saving);
   });
+  guardNavigation(() => changed && !saving);
   $effect(() => {
     const current = fields;
     if (!settled) return;
