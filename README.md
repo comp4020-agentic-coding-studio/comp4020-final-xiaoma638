@@ -28,7 +28,8 @@ their own view before they can see anyone else's. That means:
    submitted.
 4. **Everyone knows which phase they are in** and what they can do now.
 5. **The results can be checked.** Percentages and keyword frequencies show
-   the counts behind them.
+   the counts behind them. Each person picks up to three answers worth discussing; a
+   pick says "talk about this", not "I agree" or "this is good".
 6. **It survives real conditions:** late joiners, dropped connections and
    server restarts.
 

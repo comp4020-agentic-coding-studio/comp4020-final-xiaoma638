@@ -58,6 +58,7 @@ Keep the product goals and their rationale in `README.md`. This file holds endur
 
 ### Open-Ended Responses and Likes
 
+- On screen a like is a **discussion pick**: "Discuss"/"Picked", "N of 3 discussion picks left", "Most picked". It marks an answer worth talking about, not approval of it or its author, so never show it as a heart or a score. Code, storage and the export keep the name `like`. A refused pick explains itself next to the card that was tapped.
 - Freeze the original responses after the reveal. Do not display authors' nicknames on result cards. Each identity may like each other person's response at most once and may remove its own like. Each identity may like at most three responses per question (`LIMITS.likesPerQuestion`) and cannot like their own. Repeating a like already given does not use another; removing a like frees it. Show how many likes remain.
 - Like and unlike requests must specify the intended state. Retrying a request must not toggle the state repeatedly or duplicate the count. Freeze likes when the discussion closes.
 - Offer both original order and ordering by likes. Initially display responses in first-submission order. For the ranking, sort by like count descending, first-submission time ascending, and then response ID, consistently across clients. Preserve reading position and keyboard focus when updating the ranking.
