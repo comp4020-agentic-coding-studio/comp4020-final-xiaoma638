@@ -24,8 +24,10 @@ their own view before they can see anyone else's. That means:
    server's clock decides, and the reveal happens even when the host has left.
    A host may instead run a question with no time limit and reveal it by hand;
    then the host's reveal is the one moment that ends answering for everyone.
-3. **"Saved" means saved.** Unsaved text is never lost or passed off as
-   submitted.
+3. **"Saved" means saved.** Unsaved text is never passed off as submitted.
+   It comes back after a reload or returning to the page in the same browser
+   tab, marked as not submitted, but not after closing the tab or switching
+   browsers. A restored draft still has to be submitted before the deadline.
 4. **Everyone knows which phase they are in** and what they can do now.
 5. **The results can be checked.** Percentages and keyword frequencies show
    the counts behind them. Each person picks up to three answers worth discussing; a
