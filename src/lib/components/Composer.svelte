@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { clearStash, guardUnload, readStash, writeStash } from "#lib/stash.ts";
   import { LIMITS, type QuestionKind } from "#lib/domain/rules.ts";
   import { api, ApiError } from "#lib/live.svelte.ts";
   import type { QuestionView } from "#lib/types.ts";
@@ -50,6 +51,43 @@
   );
   let error = $state("");
   let saving = $state(false);
+
+  // Unsaved question text survives leaving the page or reloading, in this tab only.
+  type Fields = { kind: QuestionKind; prompt: string; optionLabels: string[]; durationSec: number };
+  // svelte-ignore state_referenced_locally
+  const stashKey = draft ? `question:${draft.id}` : `new-question:${orgId}`;
+  // svelte-ignore state_referenced_locally
+  const original: Fields = { kind, prompt, optionLabels: [...optionLabels], durationSec: Number(durationSec) };
+  const same = (a: Fields, b: Fields) =>
+    a.kind === b.kind && a.prompt === b.prompt && Number(a.durationSec) === Number(b.durationSec)
+    && (a.kind !== "choice" || a.optionLabels.join("\u0000") === b.optionLabels.join("\u0000"));
+  const fields = $derived<Fields>({ kind, prompt, optionLabels: [...optionLabels], durationSec: Number(durationSec) });
+  const changed = $derived(!same(fields, original));
+  let restored = $state(false);
+  let settled = false;
+  onMount(() => {
+    const stash = readStash<Fields>(stashKey);
+    if (stash && !same(stash, original)) {
+      kind = stash.kind;
+      prompt = stash.prompt;
+      optionLabels = stash.optionLabels.length > 0 ? stash.optionLabels : ["", ""];
+      durationSec = stash.durationSec;
+      restored = true;
+    }
+    settled = true;
+    return guardUnload(() => changed && !saving);
+  });
+  $effect(() => {
+    const current = fields;
+    if (!settled) return;
+    if (changed) writeStash(stashKey, current);
+    else clearStash(stashKey);
+  });
+  function cancel() {
+    if (changed && !confirm("Discard your changes to this question?")) return;
+    clearStash(stashKey);
+    oncancel?.();
+  }
   let optionInputs = $state<HTMLInputElement[]>([]);
   let promptInput = $state<HTMLTextAreaElement | null>(null);
 
@@ -82,6 +120,7 @@
     try {
       if (draft) await api("PUT", `/api/questions/${draft.id}`, body);
       else await api("POST", `/api/orgs/${orgId}/questions`, body);
+      clearStash(stashKey);
       onchange();
     } catch (err) {
       error = err instanceof ApiError ? err.message : "Couldn't save the question.";
@@ -92,6 +131,7 @@
 </script>
 
 <form onsubmit={save} aria-busy={saving}>
+  {#if restored}<p class="status warn restored" role="status">Restored your unsaved question. It isn't saved until you {draft ? "save" : "create"} the draft.</p>{/if}
   <fieldset disabled={saving}>
     <legend>Question type</legend>
     <div class="types">
@@ -158,7 +198,7 @@
   <div class="actions">
     <button type="submit" disabled={saving}>{saving ? "Saving…" : draft ? "Save draft" : "Create draft"}</button>
     {#if oncancel}
-      <button type="button" class="secondary" onclick={oncancel} disabled={saving}>Cancel</button>
+      <button type="button" class="secondary" onclick={cancel} disabled={saving}>Cancel</button>
     {/if}
   </div>
 </form>

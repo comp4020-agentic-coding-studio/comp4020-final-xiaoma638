@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { LIMITS, normaliseTags } from "#lib/domain/rules.ts";
   import { api, ApiError } from "#lib/live.svelte.ts";
   import { draftFromResponse, draftMatchesResponse, hasDraftContent, reconcileSavedDraft } from "#lib/response-draft.ts";
   import type { MyResponse, QuestionView } from "#lib/types.ts";
+  import { clearStash, guardUnload, readStash, writeStash } from "#lib/stash.ts";
 
   let { question, archived = false, onchange = () => {} }: { question: QuestionView; archived?: boolean; onchange?: () => void } = $props();
 
@@ -29,6 +30,29 @@
   );
   const matchesSaved = $derived(draftMatchesResponse(question.kind, draft, savedResponse));
   const recoverable = $derived(hasDraftContent(question.kind, draft) && !matchesSaved);
+
+  // Unsaved edits survive leaving the page or reloading, in this tab only.
+  // svelte-ignore state_referenced_locally
+  const stashKey = `answer:${question.id}`;
+  let restored = $state(false);
+  onMount(() => {
+    const stash = readStash<{ optionId: string | null; text: string; tagsInput: string }>(stashKey);
+    if (stash && question.phase === "COLLECTING" && hasDraftContent(question.kind, stash)
+        && !draftMatchesResponse(question.kind, stash, question.myResponse)) {
+      optionId = stash.optionId;
+      text = stash.text;
+      tagsInput = stash.tagsInput;
+      baseVersion = question.myResponse?.version ?? 0;
+      dirty = true;
+      restored = true;
+    }
+    return guardUnload(() => collecting && (saving || (dirty && !matchesSaved)));
+  });
+  $effect(() => {
+    const current = { optionId, text, tagsInput };
+    if (dirty && !matchesSaved) writeStash(stashKey, current);
+    else if (matchesSaved || !hasDraftContent(question.kind, current)) clearStash(stashKey);
+  });
 
   function load(r: MyResponse | null) {
     const next = draftFromResponse(r);
@@ -56,6 +80,7 @@
 
   function markEdited() {
     dirty = true;
+    restored = false;
     if (status?.kind === "ok") status = null;
   }
 
@@ -207,6 +232,8 @@
       <button type="submit" class="big" disabled={saving} bind:this={submitButton}>{saving ? "Saving…" : savedLabel}</button>
       {#if saving}
         <span class="visually-hidden" role="status">Saving your answer…</span>
+      {:else if restored}
+        <span class="restored">Draft restored. Not submitted yet{savedResponse ? "; your earlier answer is what counts" : ""}.</span>
       {:else if dirty && savedResponse}
         <span class="muted">Changed since you submitted</span>
       {:else if dirty}
@@ -245,6 +272,7 @@
 {/if}
 
 <style>
+  .restored { color: var(--ink-soft); font-weight: 600; font-size: 0.9rem; }
   .tag-editor { margin-top: 0.5rem; }
   .tiles { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
   .tile {
