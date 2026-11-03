@@ -12,8 +12,8 @@ it("serves every same-site link and image on /readme/", async () => {
   expect(res.status).toBe(200);
   const doc = new JSDOM(await res.text()).window.document;
   const targets = [
-    ...[...doc.querySelectorAll("article a[href]")].map((a) => a.getAttribute("href")!),
-    ...[...doc.querySelectorAll("article img[src]")].map((i) => i.getAttribute("src")!),
+    ...[...doc.querySelectorAll("main a[href]")].map((a) => a.getAttribute("href")!),
+    ...[...doc.querySelectorAll("main img[src]")].map((i) => i.getAttribute("src")!),
   ]
     .map((href) => new URL(href, page))
     .filter((url) => url.origin === page.origin && url.pathname !== page.pathname);
@@ -24,4 +24,20 @@ it("serves every same-site link and image on /readme/", async () => {
     if (r.status !== 200) broken.push(`${r.status} ${new URL(url).pathname}`);
   }
   expect(broken, "links on /readme/ that don't open").toEqual([]);
+});
+
+it("starts the form a /readme/ visitor picked", async () => {
+  const page = new URL("/readme/", baseUrl);
+  const doc = new JSDOM(await (await fetch(page)).text()).window.document;
+  const link = (label: string) =>
+    [...doc.querySelectorAll("main a[href]")].find((a) => a.textContent?.trim() === label)?.getAttribute("href");
+  const host = link("Host a review");
+  const join = link("Join with a code");
+  expect(host, "no Host a review link").toBeTruthy();
+  expect(join, "no Join with a code link").toBeTruthy();
+  const form = async (href: string) => new JSDOM(await (await fetch(new URL(href, page))).text()).window.document;
+  const hostPage = await form(host!);
+  expect(hostPage.querySelector("#org-name"), "Host link should open the create form").not.toBeNull();
+  const joinPage = await form(join!);
+  expect(joinPage.querySelector("#join-code"), "Join link should open the join form").not.toBeNull();
 });
