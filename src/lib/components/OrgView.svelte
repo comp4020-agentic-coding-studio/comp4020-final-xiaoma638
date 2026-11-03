@@ -35,6 +35,24 @@
     return sec % 60 === 0 ? `${sec / 60} min` : `${sec} sec`;
   }
 
+  function startLabel(d: QuestionView): string {
+    return d.durationSec === LIMITS.untimed ? "Start untimed round" : `Start ${durationText(d.durationSec)} round`;
+  }
+  function startHint(d: QuestionView): string {
+    return d.durationSec === LIMITS.untimed
+      ? "Members can answer until you reveal. If you leave, answers stay hidden."
+      : "Starts the clock. Answers lock and reveal when it runs out.";
+  }
+
+  // The question this visit last saw live. When the host closes it, members
+  // are pointed back to its results instead of a bare "waiting" screen.
+  let lastLive = $state<{ id: string; prompt: string } | null>(null);
+  $effect(() => {
+    const current = q;
+    if (current && current.phase !== "DRAFT") lastLive = { id: current.id, prompt: current.prompt };
+  });
+  const justEnded = $derived(!q && lastLive && s.history.some((h) => h.id === lastLive!.id) ? lastLive : null);
+
   async function removeDraft(d: QuestionView) {
     if (!confirm(`Delete “${d.prompt}”? This can't be undone.`)) return;
     await act(`/api/questions/${d.id}`, "DELETE");
@@ -156,6 +174,13 @@
   <button class="secondary" onclick={() => qrDialog?.close()}>Close</button>
 </dialog>
 
+{#snippet ended(e: { id: string; prompt: string })}
+  <p class="ended" role="status">
+    <span><strong>This round has ended.</strong> <span class="muted">“{e.prompt}”</span></span>
+    <a href="/o/{s.org.id}/q/{e.id}">See results <span aria-hidden="true">→</span></a>
+  </p>
+{/snippet}
+
 {#snippet draftSummary(d: QuestionView)}
   {#if d.kind === "choice"}
     <ol class="preview-opts">{#each d.options as o (o.id)}<li>{o.label}</li>{/each}</ol>
@@ -172,17 +197,21 @@
       <p class="eyebrow">Up next{s.queue.length > 1 ? ` · 1 of ${s.queue.length}` : ""}</p>
       <h2 id="current-h" class="prompt">{next.prompt}</h2>
       {@render draftSummary(next)}
+      <p class="hint ready">Ready. Members can't see it until you start.</p>
       <div class="host-bar">
-        <button onclick={() => act(`/api/questions/${next.id}/start`)} disabled={acting}>{acting ? "Starting…" : "Start question"}<span aria-hidden="true">→</span></button>
+        <button onclick={() => act(`/api/questions/${next.id}/start`)} disabled={acting}>{acting ? "Starting…" : startLabel(next)}<span aria-hidden="true">→</span></button>
         <button class="secondary" onclick={() => (editingId = next.id)} disabled={acting}>Edit</button>
+        <span class="hint">{startHint(next)}</span>
       </div>
     {:else if s.me.isHost}
+      {#if justEnded}{@render ended(justEnded)}{/if}
       <h2 id="current-h">New question</h2>
       <Composer orgId={s.org.id} onchange={refresh} />
     {:else}
+      {#if justEnded}{@render ended(justEnded)}{/if}
       <div class="waiting">
         <div class="pulse" aria-hidden="true"></div>
-        <h2 id="current-h">Waiting for the host</h2>
+        <h2 id="current-h">{justEnded ? "Waiting for the next question" : "Waiting for the host"}</h2>
         <p class="muted">The next question will appear automatically.</p>
       </div>
     {/if}
@@ -229,7 +258,7 @@
       {#if s.me.isHost && q.phase === "REVEALED"}
         <div class="host-bar end">
           <button class="secondary" onclick={() => act(`/api/questions/${q.id}/close`)} disabled={acting}>{acting ? "Closing…" : "Finish discussion"}</button>
-          <span class="hint">{q.kind === "open" ? "Saves results and locks likes." : "Saves results."}{next ? ` Then: “${next.prompt}”` : ""}</span>
+          <span class="hint">{q.kind === "open" ? "Locks discussion picks. " : ""}Results stay in History.{next ? ` You start “${next.prompt}” when you're ready.` : ""}</span>
         </div>
       {/if}
     {/if}
@@ -254,7 +283,7 @@
                 <span class="q-meta">{d.kind === "choice" ? `Single choice · ${d.options.length} options` : "Open answer"} · {durationText(d.durationSec)}</span>
               </span>
               <span class="q-actions">
-                {#if !q}<button class="ghost small" onclick={() => act(`/api/questions/${d.id}/start`)} disabled={acting} aria-label="Start “{d.prompt}” now">Start</button>{/if}
+                {#if !q}<button class="ghost small" onclick={() => act(`/api/questions/${d.id}/start`)} disabled={acting} aria-label="{startLabel(d)}: “{d.prompt}”">Start</button>{/if}
                 <button class="ghost small" onclick={() => (editingId = d.id)} disabled={acting} aria-label="Edit “{d.prompt}”">Edit</button>
                 <button class="ghost small danger" onclick={() => removeDraft(d)} disabled={acting} aria-label="Delete “{d.prompt}”">Delete</button>
               </span>
@@ -400,6 +429,14 @@
   .answered .big { font-weight: 700; color: var(--ink); margin-right: 0.2rem; }
 
   .waiting { text-align: center; padding: 2rem 1rem; }
+  .ready { margin: -0.5rem 0 0; }
+  .ended {
+    display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap;
+    margin: 0 0 1rem; padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+    background: var(--accent-soft); border-radius: var(--radius-s);
+  }
+  .ended .muted { overflow-wrap: anywhere; }
+  .ended a { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; padding: 0 0.6rem; font-weight: 650; white-space: nowrap; }
   .pulse {
     width: 3rem; height: 3rem; margin: 0 auto 1rem;
     border-radius: 50%;
