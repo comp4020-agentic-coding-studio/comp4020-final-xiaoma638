@@ -36,12 +36,20 @@ their own view before they can see anyone else's. That means:
 
 Points 1, 2, 3 and 5 are enforced by tests in `spec/`: privacy before the
 reveal, the deadline boundary, one response per person, conflicting edits, vote
-and keyword counts, and likes. Point 6 is partly tested. The rule that an
-expired question recovers as revealed is tested. On Fly, a machine restart kept
-all data, and open pages reconnected by themselves in about 15 seconds
-([multi-user test report](docs/testing/multi-user-test-report.md)). The app
-must run on **one machine**: a second one gets its own empty database, and live
-updates only reach browsers connected to the same process.
+and keyword counts, and likes. A test also checks that the server's logs never
+carry answers, chosen options, keywords, nicknames or join codes, so privacy
+holds for whoever reads the logs too. Point 6 is partly tested. The rule that an
+expired question recovers as revealed is tested. The rest was measured on Fly
+([multi-user test report](docs/testing/multi-user-test-report.md)): a restart
+and a redeploy in the middle of a timed question kept every space, answer, like
+and role, the deadline did not move, and the reveal still came on time with
+nobody connected; open pages reconnected by themselves in about 15 seconds; and
+with twenty people answering in the same three seconds, every answer reached
+the other nineteen live connections within 40 ms. That last figure is for the
+notification, not the page redraw, and came from scripts rather than twenty
+real phones. The app must run on **one machine**: a second one gets its own
+empty database, and live updates only reach browsers connected to the same
+process.
 
 Point 4, and whether the wall actually improves discussion, can only be judged.
 So far I have checked them myself at 1920×1080 and 390×844 with two identities.

@@ -37,6 +37,9 @@ The `subscribers` count is per process, not per room across the app. That differ
 | T06 | Rooms are isolated | R2 never sees R1's question; reading an R1 question from R2 returns 404 | R1 prompt absent from R2's page; cross-room read 404 | Pass |
 | T07 | Users on different machines | A and B on different machines still see each other's changes | **The app broke.** Each machine got its own volume and database. The same cookie got 200 on one machine and 404 on the other. The second machine logged `participantId: null` because it had never seen that person. | **Fail** |
 | T08 | Restart during a session | Users see they are disconnected, reconnect without refreshing, and keep all data | Restart took about 4 s. Both browsers showed "Reconnecting…" and the warning banner, then returned to Live within about 15 s with no refresh. Data was intact, and a new answer reached the other user in 27 ms. | Pass (on one machine) |
+| T09 | Twenty people at once | 20 identities, each with its own live stream, answer within the same 3 s; every other session hears each answer within about 1 s; all 20 see the reveal | All 20 accepted; each answer reached the other 19 streams in median 15 ms, max 38 ms (380 of 380 within 1 s, none lost); count 20; reveal reached 20 of 20 streams within 5 ms of the deadline | Pass (notification only, see details) |
+| T10 | Restart while a timed question is collecting | Deadline unchanged, answers kept, collection continues, reveal still happens on time | Down about 10 s; deadline unchanged; earlier answer kept; a new answer accepted after the restart | Pass |
+| T11 | Redeploy while a timed question is collecting | A new release keeps spaces, answers, likes, roles and history; the reveal happens at the deadline with nobody connected; a later write is refused | Release v10 served again 4 s after the deploy returned; everything kept (see details); revealed by the timer 5 ms after the deadline; late write 409 `deadline_passed` | Pass |
 
 ## Details
 
@@ -63,7 +66,24 @@ The `subscribers` count is per process, not per room across the app. That differ
 - Second run, on one machine: A and B had live pages open on an untimed question with 1 answer. Both changed to "Reconnecting…" when the restart command returned after 2.8 s. They were back to Live 12.4 s later with no manual refresh. B then submitted an answer, and A's count changed to 2 within 27 ms.
 - Not covered: restarting while a timed question is collecting. The spec covers reveal-after-restart through `recoverOnStartup`, but I did not repeat that case on Fly.
 
+### T09: twenty people at once
+
+- Date: 3 November 2026, 03:05 UTC, on Fly (`84edd52b464648`, one machine), release v9, image `deployment-01M59A8VR3QMTYENHA5JECDDSN` (commit `4fc413d`).
+- Driver: [`scripts/testing/twenty-drive.mjs`](../../scripts/testing/twenty-drive.mjs). Twenty HTTP clients, each with its own cookie, joined one space and opened its own `/events` stream. Each answered a 20 s open question at a random moment in the same 3 s window.
+- Measured from the moment a client sent its answer to the moment each of the other 19 streams received the new version: n=380, median 15 ms, p95 36 ms, max 38 ms. None missing. Server acknowledgement: median 17 ms, max 38 ms.
+- Reveal: all 20 streams heard it within 5 ms of the deadline; the reveal showed 20 answers.
+- What this does not measure: the browser then fetches a snapshot and redraws. That step was measured in T02 with two browsers (53 ms end to end), not with twenty. The clients ran from one laptop in Canberra, not twenty phones on venue Wi-Fi.
+
+### T10 and T11: restart and redeploy during a timed question
+
+- Date: 3 November 2026, 03:07–03:12 UTC, on Fly. Driver: [`scripts/testing/redeploy-drive.mjs`](../../scripts/testing/redeploy-drive.mjs).
+- Setup: a space with a host and two members; an earlier closed question with one answer and one like; then a 240 s timed question with one answer, collecting.
+- T10: `fly machine restart`. `shutdown` at 03:07:55.5, `startup_recovered` (`timersArmed: 1`) at 03:08:00.0; the driver saw the app serving again after 10 s. Deadline unchanged, answer kept, a second member's answer accepted afterwards.
+- T11: `fly deploy --image` of the same image, which created release v10. `shutdown` at 03:08:16.0, `startup_recovered` (`timersArmed: 1`) at 03:08:20.0. Afterwards: deadline unchanged, 2 answers counted, the author still saw her own answer, a member still got 403 drafting and an outsider 404 reading, the earlier question was still in the history with its answer and its like (`likeCount 1`, `likedByMe true`).
+- Deadline: no client connected. `question_revealed` with `trigger: "timer"` at 03:11:55.317, 5 ms after the deadline (`reconciledLateMs: 5`), `revealedAt` equal to the deadline. A write after it got 409 `deadline_passed`. The reveal showed exactly the two answers accepted before it.
+- Not covered: a redeploy that changes the schema. Migrations are tested against a populated copy instead (CLAUDE.md, Technology Conventions).
+
 ## Still open
 
-- Test with twenty people at once, which is still unmeasured.
-- Restart during a timed question on Fly.
+- Twenty people in real browsers, redrawing the page, rather than twenty scripted streams.
+- Classmates running a review without help.
