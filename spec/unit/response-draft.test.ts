@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftFromResponse, draftMatchesResponse, hasDraftContent, reconcileSavedDraft } from "../../src/lib/response-draft.ts";
+import { draftFromResponse, draftMatchesResponse, hasDraftContent, reconcileSavedDraft, restorableDraft } from "../../src/lib/response-draft.ts";
 import type { MyResponse } from "../../src/lib/types.ts";
 
 const saved: MyResponse = { optionId: null, text: "First answer", tags: ["layout"], version: 2 };
@@ -52,5 +52,29 @@ describe("draft recovery after reveal", () => {
   it("does not invent a recovery draft for an untouched form", () => {
     expect(hasDraftContent("open", draftFromResponse(null))).toBe(false);
     expect(hasDraftContent("choice", draftFromResponse(null))).toBe(false);
+  });
+});
+
+describe("restoring a stashed draft", () => {
+  // Tab A saved v1, typed more and left; tab B then saved v2.
+  const newer: MyResponse = { optionId: null, text: "Tab B's newer answer", tags: [], version: 2 };
+  const stash = { optionId: null, text: "Tab A's old draft", tagsInput: "", baseVersion: 1 };
+
+  it("keeps the version the draft was written against, so the server can refuse it as stale", () => {
+    const back = restorableDraft("open", stash, true, newer);
+    expect(back?.draft.text).toBe("Tab A's old draft");
+    expect(back?.baseVersion).toBe(1);
+    expect(back?.baseVersion).not.toBe(newer.version);
+  });
+
+  it("treats a draft stashed before any save as based on no answer", () => {
+    expect(restorableDraft("open", { optionId: null, text: "first try", tagsInput: "" }, true, null)?.baseVersion).toBe(0);
+  });
+
+  it("restores nothing once collection is over, when the draft is empty, or when it equals the saved answer", () => {
+    expect(restorableDraft("open", stash, false, newer)).toBeNull();
+    expect(restorableDraft("open", { ...stash, text: "  " }, true, newer)).toBeNull();
+    expect(restorableDraft("open", { ...stash, text: "Tab B's newer answer" }, true, newer)).toBeNull();
+    expect(restorableDraft("open", null, true, newer)).toBeNull();
   });
 });

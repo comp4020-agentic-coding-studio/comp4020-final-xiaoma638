@@ -2,9 +2,9 @@
   import { onMount, tick } from "svelte";
   import { LIMITS, normaliseTags } from "#lib/domain/rules.ts";
   import { api, ApiError } from "#lib/live.svelte.ts";
-  import { draftFromResponse, draftMatchesResponse, hasDraftContent, reconcileSavedDraft } from "#lib/response-draft.ts";
+  import { draftFromResponse, draftMatchesResponse, hasDraftContent, reconcileSavedDraft, restorableDraft, type StashedDraft } from "#lib/response-draft.ts";
   import type { MyResponse, QuestionView } from "#lib/types.ts";
-  import { clearStash, guardUnload, readStash, writeStash } from "#lib/stash.ts";
+  import { clearStash, guardNavigation, guardUnload, readStash, writeStash } from "#lib/stash.ts";
 
   let { question, archived = false, onchange = () => {} }: { question: QuestionView; archived?: boolean; onchange?: () => void } = $props();
 
@@ -36,20 +36,24 @@
   const stashKey = `answer:${question.id}`;
   let restored = $state(false);
   onMount(() => {
-    const stash = readStash<{ optionId: string | null; text: string; tagsInput: string }>(stashKey);
-    if (stash && question.phase === "COLLECTING" && hasDraftContent(question.kind, stash)
-        && !draftMatchesResponse(question.kind, stash, question.myResponse)) {
-      optionId = stash.optionId;
-      text = stash.text;
-      tagsInput = stash.tagsInput;
-      baseVersion = question.myResponse?.version ?? 0;
+    // baseVersion is the saved answer this draft was written against. Keeping it
+    // means a draft from before another tab's save meets the server's conflict
+    // check instead of silently replacing the newer answer.
+    const back = restorableDraft(question.kind, readStash<StashedDraft>(stashKey), question.phase === "COLLECTING", question.myResponse);
+    if (back) {
+      optionId = back.draft.optionId;
+      text = back.draft.text;
+      tagsInput = back.draft.tagsInput;
+      baseVersion = back.baseVersion;
       dirty = true;
       restored = true;
     }
-    return guardUnload(() => collecting && (saving || (dirty && !matchesSaved)));
+    return guardUnload(unsaved);
   });
+  const unsaved = () => collecting && (saving || (dirty && !matchesSaved));
+  guardNavigation(unsaved);
   $effect(() => {
-    const current = { optionId, text, tagsInput };
+    const current = { optionId, text, tagsInput, baseVersion };
     if (dirty && !matchesSaved) writeStash(stashKey, current);
     else if (matchesSaved || !hasDraftContent(question.kind, current)) clearStash(stashKey);
   });
