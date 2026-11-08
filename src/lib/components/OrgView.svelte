@@ -51,6 +51,16 @@
     const current = q;
     if (current && current.phase !== "DRAFT") lastLive = { id: current.id, prompt: current.prompt };
   });
+  // "Ask again" repeats a prompt, so repeated prompts get a round number (oldest is Round 1) and every row a date.
+  const roundOf = $derived.by(() => {
+    const byPrompt = new Map<string, string[]>();
+    for (const h of [...s.history].reverse()) byPrompt.set(h.prompt, [...(byPrompt.get(h.prompt) ?? []), h.id]);
+    const rounds = new Map<string, number>();
+    for (const ids of byPrompt.values()) if (ids.length > 1) ids.forEach((id, i) => rounds.set(id, i + 1));
+    return rounds;
+  });
+  const when = (t: number) =>
+    new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const justEnded = $derived(!q && lastLive && s.history.some((h) => h.id === lastLive!.id) ? lastLive : null);
 
   async function removeDraft(d: QuestionView) {
@@ -310,8 +320,9 @@
       {#each s.history as h (h.id)}
         <li>
           <a href="/o/{s.org.id}/q/{h.id}">
-            <span class="h-prompt">{h.prompt}</span>
+            <span class="h-prompt">{h.prompt}{#if roundOf.get(h.id)}<span class="round">&nbsp;· Round {roundOf.get(h.id)}</span>{/if}</span>
             <span class="h-meta">
+              <time datetime={new Date(h.createdAt).toISOString()}>{when(h.createdAt)}</time>
               <span class="num">{h.submittedCount} {h.submittedCount === 1 ? "answer" : "answers"}</span>
               <span aria-hidden="true">↗</span>
             </span>
@@ -461,6 +472,7 @@
   .history a:hover { border-color: var(--accent); }
   .history a:hover .h-meta { color: var(--accent); }
   .h-prompt { font-weight: 600; min-width: 0; flex: 1 1 15rem; overflow-wrap: anywhere; }
+  .round { color: var(--muted); font-weight: 500; }
   .h-meta { display: inline-flex; align-items: center; gap: 0.8rem; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
   .privacy-help { margin-top: 1.5rem; }
   .history h2 { font-family: var(--font-body); font-size: 0.9rem; color: var(--muted); }

@@ -108,7 +108,8 @@
           <label for="join-code">Join code</label>
           <input id="join-code" class="code-input" type="text" bind:value={joinCode} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" required />
           <label for="join-nick">Nickname</label>
-          <input id="join-nick" type="text" bind:this={joinNickInput} bind:value={joinNick} maxlength={LIMITS.nickname} autocomplete="nickname" placeholder="e.g. Alex" required />
+          <input id="join-nick" aria-describedby="join-nick-note" type="text" bind:this={joinNickInput} bind:value={joinNick} maxlength={LIMITS.nickname} autocomplete="nickname" placeholder="e.g. Alex" required />
+          <p id="join-nick-note" class="hint nick-note">Only you see it. Answers are shown without names, to everyone including the host.</p>
           {#if joinError}<p class="status bad" role="alert">{joinError}</p>{/if}
           <button type="submit" class="wide">{busy ? "Joining…" : "Join review"}<span aria-hidden="true">→</span></button>
         </fieldset>
@@ -119,7 +120,8 @@
           <label for="org-name">Space name</label>
           <input id="org-name" type="text" bind:value={createName} maxlength={LIMITS.orgName} placeholder="e.g. Friday crit" required />
           <label for="create-nick">Nickname</label>
-          <input id="create-nick" type="text" bind:value={createNick} maxlength={LIMITS.nickname} autocomplete="nickname" placeholder="e.g. Alex" required />
+          <input id="create-nick" aria-describedby="create-nick-note" type="text" bind:value={createNick} maxlength={LIMITS.nickname} autocomplete="nickname" placeholder="e.g. Alex" required />
+          <p id="create-nick-note" class="hint nick-note">Only you see it. Answers are shown without names, to everyone including the host.</p>
           {#if createError}<p class="status bad" role="alert">{createError}</p>{/if}
           <button type="submit" class="wide">{busy ? "Creating…" : "Create space"}<span aria-hidden="true">→</span></button>
         </fieldset>
@@ -170,6 +172,7 @@
 {#if data.orgs.length > 0 && data.inviteCode}{@render spaces(false)}{/if}
 
 <style>
+  .nick-note { margin: -0.35rem 0 0.75rem; }
   .hero { max-width: 61rem; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(2rem, 6vw, 5rem); align-items: center; padding: clamp(2rem, 6vh, 4.5rem) 0 3rem; }
   h1 { font-size: clamp(2.7rem, 4.5vw, 3.8rem); line-height: 1.1; letter-spacing: -0.035em; margin: 0 0 1.2rem; }
   h1 em { color: var(--accent); font-weight: 500; }

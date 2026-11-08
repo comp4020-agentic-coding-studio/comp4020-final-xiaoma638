@@ -5,6 +5,9 @@
   import { api, ApiError } from "#lib/live.svelte.ts";
   import type { OpenResult, Results } from "#lib/types.ts";
 
+  // The most used keywords sit above the wall; the full chart stays in the Keywords disclosure.
+  const QUICK_KEYWORDS = 6;
+
   let {
     results,
     canLike,
@@ -14,6 +17,8 @@
 
   let order = $state<"original" | "likes">("original");
   let filter = $state<string | null>(null);
+  // "My picks" narrows the wall to the answers this person picked, so swapping one is a tap away
+  let picksOnly = $state(false);
   let pending = $state<Record<string, boolean>>({});
   let error = $state("");
   // the card whose pick was refused or failed: the message shows there, where the reader is looking
@@ -31,13 +36,25 @@
 
   // Keys preserve answer identity; moved DOM nodes also need explicit focus recovery.
   const sorted = $derived([...results.responses].sort(order === "likes" ? compareByLikes : compareBySubmission));
-  const visible = $derived(filter ? sorted.filter((r) => r.tags.includes(filter!)) : sorted);
+  const visible = $derived(
+    picksOnly ? sorted.filter((r) => r.likedByMe) : filter ? sorted.filter((r) => r.tags.includes(filter!)) : sorted,
+  );
   const responseOrder = $derived(visible.map((response) => response.id).join(","));
   // each answer keeps its note colour whatever the order, so a reorder doesn't repaint the wall
   const tint = $derived(new Map(results.responses.map((r, i) => [r.id, (i % 5) + 1])));
   const topKeyword = $derived(Math.max(1, ...results.keywords.map((k) => k.count)));
   const likesLeft = $derived(LIMITS.likesPerQuestion - results.responses.filter((r) => r.likedByMe).length);
   const diameters = $derived(bubbleDiameters(results.keywords.map((k) => k.count)));
+  const myPicks = $derived(results.responses.filter((r) => r.likedByMe).length);
+  // Picking from the "My picks" view leaves it once nothing is left to show.
+  $effect(() => {
+    if (picksOnly && myPicks === 0) picksOnly = false;
+  });
+
+  function setFilter(keyword: string | null) {
+    filter = filter === keyword ? null : keyword;
+    picksOnly = false;
+  }
 
   $effect.pre(() => {
     if (!responseOrder) return;
@@ -64,7 +81,7 @@
   async function toggle(r: OpenResult) {
     if (pending[r.id] || !canLike || r.mine) return;
     if (!r.likedByMe && likesLeft <= 0) {
-      error = `You've picked ${LIMITS.likesPerQuestion}. Remove one to pick another.`;
+      error = `You've picked ${LIMITS.likesPerQuestion}. Open "My picks" above to remove one.`;
       errorFor = r.id;
       return;
     }
@@ -93,6 +110,11 @@
     <p class="count">
       <span class="big num">{results.total}</span> {results.total === 1 ? "answer" : "answers"}
       {#if canLike}<span class="budget" class:spent={likesLeft <= 0}>· {likesLeft > 0 ? `${likesLeft} of ${LIMITS.likesPerQuestion} discussion picks left` : `All ${LIMITS.likesPerQuestion} picks used`}</span>{/if}
+      {#if canLike && myPicks > 0}
+        <button class="ghost my-picks" aria-pressed={picksOnly} onclick={() => { picksOnly = !picksOnly; filter = null; }}>
+          My picks <span class="num">({myPicks})</span>
+        </button>
+      {/if}
     </p>
     {#if results.total > 1}
       <div class="segmented" role="group" aria-label="Order answers">
@@ -101,13 +123,29 @@
       </div>
     {/if}
   </div>
-  {#if filter}
+  {#if results.keywords.length > 0}
+    <div class="quick-filter" role="group" aria-label="Filter answers by keyword">
+      <span class="hint">Filter:</span>
+      {#each results.keywords.slice(0, QUICK_KEYWORDS) as k (k.keyword)}
+        <button class="chip" aria-pressed={filter === k.keyword} onclick={() => setFilter(k.keyword)}>
+          #{k.keyword} <span class="num">{k.count}</span><span class="visually-hidden"> {k.count === 1 ? "answer" : "answers"}</span>
+        </button>
+      {/each}
+      {#if results.keywords.length > QUICK_KEYWORDS}<span class="hint">+{results.keywords.length - QUICK_KEYWORDS} more in Keywords below</span>{/if}
+    </div>
+  {/if}
+  {#if picksOnly}
+    <p class="filtered">
+      <span>Your {myPicks} {myPicks === 1 ? "pick" : "picks"}. Tap <strong>Picked</strong> to free one.</span>
+      <button class="ghost small" onclick={() => (picksOnly = false)}>Show all</button>
+    </p>
+  {:else if filter}
     <p class="filtered">
       <span>{visible.length} of {results.total} tagged <strong>#{filter}</strong></span>
       <button class="ghost small" onclick={() => (filter = null)}>Show all</button>
     </p>
   {/if}
-  <span class="visually-hidden" role="status">{filter ? `Showing ${visible.length} of ${results.total} answers tagged ${filter}.` : ""}</span>
+  <span class="visually-hidden" role="status">{picksOnly ? `Showing your ${myPicks} discussion picks.` : filter ? `Showing ${visible.length} of ${results.total} answers tagged ${filter}.` : ""}</span>
   <ol class="wall" class:settled bind:this={wallElement}>
     {#each visible as r, i (r.id)}
       <li class="note" animate:flip={{ duration: reorderMs }} style:--tint="var(--note-{tint.get(r.id)})" style:--delay="{Math.min(i, 12) * 90}ms">
@@ -118,7 +156,7 @@
             {#if r.mine && !presenting}<span class="mine">Your answer</span>{/if}
             {#if r.tags.length > 0}
               <ul class="tags" aria-label="Keywords">
-                {#each r.tags as t (t)}<li>#{t}</li>{/each}
+                {#each r.tags as t (t)}<li><button class="tag" aria-pressed={filter === t} aria-label="Filter by #{t}" onclick={() => setFilter(t)}>#{t}</button></li>{/each}
               </ul>
             {/if}
           </div>
@@ -157,7 +195,7 @@
             <button
               class="bubble"
               aria-pressed={filter === k.keyword}
-              onclick={() => (filter = filter === k.keyword ? null : k.keyword)}
+              onclick={() => setFilter(k.keyword)}
             >
               <span class="disc num" aria-hidden="true">{k.count}</span>
               <span class="bubble-label">#{k.keyword}</span>
@@ -214,7 +252,17 @@
   .meta { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; }
   .tags { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; min-width: 0; }
   .tags li { overflow-wrap: anywhere; }
-  .tags li { font-size: 0.85rem; color: var(--ink-soft); font-weight: 600; opacity: 0.8; }
+  .tags li { font-size: 0.85rem; color: var(--ink-soft); font-weight: 600; }
+  .tag { min-height: 32px; padding: 0.1rem 0.4rem; margin: -0.1rem -0.4rem; background: none; border: 0; box-shadow: none; color: inherit; font: inherit; opacity: 0.8; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+  .tag:hover { opacity: 1; color: var(--accent); }
+  .tag[aria-pressed="true"] { opacity: 1; color: var(--accent); text-decoration-style: solid; }
+  .quick-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.85rem; }
+  .chip { min-height: 36px; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.88rem; font-weight: 600; background: var(--surface); border: 1px solid var(--line-strong); color: var(--ink-soft); box-shadow: none; overflow-wrap: anywhere; }
+  .chip .num { opacity: 0.7; margin-left: 0.15rem; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .my-picks { min-height: 36px; margin-left: 0.35rem; padding: 0.2rem 0.6rem; font-size: 0.85rem; vertical-align: middle; }
+  .my-picks[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; min-height: 2.25rem; margin-top: auto; }
   .mine { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); opacity: 0.75; }
   .like {
